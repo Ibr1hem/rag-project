@@ -18,5 +18,6 @@ CHAT_MODEL = os.getenv("CHAT_MODEL", "google/gemini-3.8-flash")
 VISION_MODEL = os.getenv("VISION_MODEL", "google/gemini-3.8-flash")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-small")
 
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)

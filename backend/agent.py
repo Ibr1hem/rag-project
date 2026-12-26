@@ -87,6 +87,20 @@ def run_agent_stream(
     thinking_level: str = "medium",
     max_steps: int = 15,
 ) -> Generator[str, None, None]:
+    """Stream the agent's events, reporting a failure as an error event instead of cutting the stream."""
+    try:
+        yield from _agent_events(messages, model, use_tools, thinking_level, max_steps)
+    except Exception as exc:
+        yield _sse({"type": "error", "message": str(exc)})
+
+
+def _agent_events(
+    messages: list[dict[str, Any]],
+    model: str | None,
+    use_tools: bool,
+    thinking_level: str,
+    max_steps: int,
+) -> Generator[str, None, None]:
     """Run an agentic OpenRouter LLM loop with optional tool calling & reasoning effort."""
     if not OPENROUTER_API_KEY:
         yield _sse({"type": "error", "message": "OPENROUTER_API_KEY is not configured in backend/.env"})

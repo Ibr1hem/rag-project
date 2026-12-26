@@ -1,1 +1,17 @@
+# Secrets
 .env
+
+# Your saved profile and memories
+backend/storage/user_profile.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Frontend
+node_modules/
+dist/
+
+.DS_Store

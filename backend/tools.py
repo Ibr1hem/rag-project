@@ -2,6 +2,7 @@ import ast
 import json
 import math
 import operator
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -175,10 +176,12 @@ def search_lectures(query: str, top_k: int = 5, source_filter: str | None = None
 
 def get_lecture_page(source: str, page: int) -> dict[str, Any]:
     """Retrieve the full parsed Markdown content of a specific lecture PDF page."""
-    stem = source.replace(".pdf", "").strip()
+    # Keep only the file name so a path such as "../x" cannot leave PROCESSED_DIR
+    stem = Path(source.strip()).name.removesuffix(".pdf")
     md_path = PROCESSED_DIR / f"{stem}.json"
     if not md_path.exists():
-        return {"error": f"Processed file not found for '{source}'. Available: lec 2.pdf, lec 3.pdf, lec 4.pdf"}
+        available = ", ".join(sorted(f"{p.stem}.pdf" for p in PROCESSED_DIR.glob("*.json"))) or "none"
+        return {"error": f"Processed file not found for '{source}'. Available: {available}"}
     pages = json.loads(md_path.read_text(encoding="utf-8"))
     for p in pages:
         if p["page"] == page:
@@ -192,9 +195,7 @@ TOOLS_SCHEMA = [
         "function": {
             "name": "search_lectures",
             "description": (
-                "Search the Electrical Instrumentation lecture notes (lec 2.pdf: Measurement Errors, "
-                "lec 3.pdf: Electromechanical Instruments Part 1, lec 4.pdf: Electromechanical Instruments Part 2) "
-                "for formulas, definitions, worked examples, circuit descriptions, and practice problems."
+                "Search the indexed lecture PDFs for formulas, definitions, worked examples, circuit descriptions, and practice problems."
             ),
             "parameters": {
                 "type": "object",
@@ -210,7 +211,7 @@ TOOLS_SCHEMA = [
                     },
                     "source_filter": {
                         "type": "string",
-                        "description": "Optional filename filter, e.g. 'lec 2.pdf', 'lec 3.pdf', or 'lec 4.pdf'.",
+                        "description": "Optional filename filter, e.g. 'lecture 2.pdf'.",
                     },
                 },
                 "required": ["query"],
@@ -251,7 +252,7 @@ TOOLS_SCHEMA = [
                 "properties": {
                     "source": {
                         "type": "string",
-                        "description": "Lecture filename, e.g. 'lec 2.pdf', 'lec 3.pdf', or 'lec 4.pdf'.",
+                        "description": "Lecture filename, e.g. 'lecture 2.pdf'.",
                     },
                     "page": {
                         "type": "integer",
@@ -286,13 +287,20 @@ TOOLS_SCHEMA = [
 ]
 
 
+_TOOLS = {
+    "search_lectures": search_lectures,
+    "calculator": calculator,
+    "get_lecture_page": get_lecture_page,
+    "save_memory": add_memory,
+}
+
+
 def execute_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    if name == "search_lectures":
-        return search_lectures(**arguments)
-    if name == "calculator":
-        return calculator(**arguments)
-    if name == "get_lecture_page":
-        return get_lecture_page(**arguments)
-    if name == "save_memory":
-        return add_memory(**arguments)
-    return {"error": f"Unknown tool: {name}"}
+    """Run a tool and return errors as data, so the model can correct a bad call."""
+    tool = _TOOLS.get(name)
+    if tool is None:
+        return {"error": f"Unknown tool: {name}"}
+    try:
+        return tool(**arguments)
+    except Exception as exc:
+        return {"error": f"{name} failed: {exc}"}
